@@ -2,9 +2,9 @@
 #include <switch.h>
 
 // PhantomCtrl shared definitions.
-// Program Title ID: 0100000000504843  ("PHC" in the low bytes).
+// Program Title ID: 4200000000504843  ("PHC" in the low bytes).
 
-#define PHANTOM_TITLE_ID 0x0100000000504843ULL
+#define PHANTOM_TITLE_ID 0x4200000000504843ULL
 
 // Hdls work buffer size. sys-con uses 0x1000; the state list is small.
 #define PHANTOM_HDLS_WORKBUFFER_SIZE 0x1000

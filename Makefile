@@ -2,7 +2,7 @@
 # Builds the sysmodule (.nsp) and the Tesla overlay (.ovl), then assembles a
 # ready-to-copy SD card layout under dist/.
 
-PROGRAM_ID := 0100000000504843
+PROGRAM_ID := 4200000000504843
 
 .PHONY: all sysmodule overlay dist clean
 
