@@ -64,5 +64,9 @@ void phantom_config_save(const PhantomState *st)
     fprintf(f, "virt_attached=%d\n",   st->virt_attached ? 1 : 0);
     fprintf(f, "virt_handle=%016lx\n", st->virt_handle);
     fprintf(f, "wireless_count=%u\n",  st->wireless_count);
+    // Diagnostics (ignored by the overlay, readable in any file manager)
+    fprintf(f, "stage=%s\n",          st->stage ? st->stage : "?");
+    fprintf(f, "last_rc=0x%08x\n",    st->last_rc);
+    fprintf(f, "attach_tries=%u\n",   st->attach_tries);
     fclose(f);
 }

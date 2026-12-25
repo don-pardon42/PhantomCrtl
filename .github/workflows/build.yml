@@ -1,0 +1,22 @@
+name: Build PhantomCtrl
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build sysmodule
+        run: make -C sysmodule
+      - name: Package SD layout
+        run: |
+          mkdir -p out/atmosphere/contents/0100000000504843/flags
+          cp sysmodule/PhantomCtrl.nsp out/atmosphere/contents/0100000000504843/exefs.nsp
+          cp sysmodule/toolbox.json out/atmosphere/contents/0100000000504843/
+          touch out/atmosphere/contents/0100000000504843/flags/boot2.flag
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhantomCtrl-SD
+          path: out/

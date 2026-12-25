@@ -81,6 +81,9 @@ static PhantomState g_state = {
     .virt_attached = false,
     .wireless_count = 0,
     .virt_handle   = 0,
+    .last_rc       = 0,
+    .attach_tries  = 0,
+    .stage         = "boot",
 };
 
 HiddbgHdlsSessionId g_hdls_session; // non-static: used for HDLS calls
@@ -141,16 +144,46 @@ static u32 phantom_count_wireless(void)
         if (style != 0)
             count++;
     }
+    // Our own virtual pad occupies a slot too; don't count it.
+    if (g_state.virt_attached && count > 0)
+        count--;
     return count;
+}
+
+// Try to get the Hdls work buffer and attach the virtual pad.
+// Original code did this exactly once at boot; boot2 sysmodules can start
+// before hid is fully up (or before/alongside sys-con), so a single early
+// failure left the pad "Detached" forever. Now it is retried until it works.
+// Once attached we never detach (attach/detach cycles are what crashed).
+static void phantom_try_attach(void)
+{
+    Result rc;
+    if (!g_hdls_ready) {
+        g_state.stage = "workbuffer";
+        rc = hiddbgAttachHdlsWorkBuffer(&g_hdls_session, g_hdls_workbuffer,
+                                        sizeof(g_hdls_workbuffer));
+        if (R_FAILED(rc)) {
+            g_state.last_rc = rc;
+            return;
+        }
+        g_hdls_ready = true;
+    }
+    if (!g_state.virt_attached) {
+        g_state.stage = "attach";
+        g_state.attach_tries++;
+        rc = phantom_attach_virtual();
+        if (R_FAILED(rc)) {
+            g_state.last_rc = rc;
+            return;
+        }
+    }
+    g_state.stage = "ok";
 }
 
 int main(int argc, char* argv[])
 {
-    // Acquire the Hdls work buffer once. session_id is threaded through all
-    // later Hdls calls (required on [13.0.0+]).
-    Result rc = hiddbgAttachHdlsWorkBuffer(&g_hdls_session, g_hdls_workbuffer,
-                                           sizeof(g_hdls_workbuffer));
-    g_hdls_ready = R_SUCCEEDED(rc);
+    // Give hid / other controller sysmodules a moment to come up.
+    svcSleepThread(3ULL * 1000000000ULL);
 
     // Configure input reading for the built-in Handheld source.
     hidInitializeNpad();
@@ -160,10 +193,8 @@ int main(int argc, char* argv[])
     // Load persisted knobs at boot (if the overlay wrote them previously).
     phantom_config_load(&g_state);
 
-    // Attach exactly once at startup. Toggling only controls what we feed.
-    // This avoids handle-leak crashes when "detach during toggle" is attempted.
-    if (g_hdls_ready)
-        phantom_attach_virtual();
+    // First attach attempt; retried in the loop below if it fails.
+    phantom_try_attach();
 
     // Config sync cadence: poll disk / write status every ~200ms, not every
     // 5ms input frame. Counter derives the divisor from the intervals.
@@ -196,6 +227,12 @@ int main(int argc, char* argv[])
         // Low-frequency: sync the overlay's toggles in, push status out.
         if (++tick >= sync_every) {
             tick = 0;
+            // Keep retrying until the virtual pad is attached (every ~1 s).
+            static u32 retry_div = 0;
+            if (!g_state.virt_attached && ++retry_div >= 5) {
+                retry_div = 0;
+                phantom_try_attach();
+            }
             phantom_config_load(&g_state);
             g_state.wireless_count = phantom_count_wireless();
             phantom_config_save(&g_state);

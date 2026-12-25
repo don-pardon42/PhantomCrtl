@@ -22,4 +22,7 @@ typedef struct {
     bool virt_attached;    // is our virtual FullKey device currently attached
     u32  wireless_count;   // number of real (non-handheld) pads seen
     u64  virt_handle;      // HiddbgHdlsHandle.handle of our virtual device
+    u32  last_rc;          // last failed Result from hiddbg (0 = none)
+    u32  attach_tries;     // how many attach attempts were made
+    const char *stage;     // where we are: "workbuffer" / "attach" / "ok"
 } PhantomState;
